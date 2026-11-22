@@ -1,0 +1,138 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Rumah Belajar Juara — Les privat & kelompok</title>
+<link rel="icon" href="image/logo.jpeg">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+<header class="nav-wrap">
+  <nav class="nav" aria-label="Navigasi utama">
+    <a href="#home" class="brand"><img id="navLogo" alt="Logo Rumah Belajar Juara" width="36" height="36"><span>Rumah Belajar Juara</span></a>
+    <button class="burger" id="burger" aria-label="Buka menu" aria-expanded="false">
+      <svg viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16"/></svg>
+    </button>
+    <ul class="links" id="links">
+      <li><a href="#home" data-nav="home">Home</a></li>
+      <li><a href="#paket" data-nav="paket">Paket les</a></li>
+      <li><a href="#tagihan" data-nav="tagihan">Buat tagihan</a></li>
+    </ul>
+  </nav>
+</header>
+
+<main>
+<!-- HOME -->
+<section class="view" id="view-home">
+  <div class="container hero">
+    <h1>Belajar jadi lebih menyenangkan, nilai ikut naik.</h1>
+    <p>Les kelompok kecil dan privat untuk TK sampai SMA dengan tutor berpengalaman.</p>
+    <div class="hero-cta">
+      <a class="btn btn-primary" href="#paket">Lihat paket les</a>
+      <a class="btn btn-ghost" href="#tagihan">Buat tagihan</a>
+    </div>
+  </div>
+
+  <div class="container">
+    <div class="stats" id="stats"></div>
+
+    <div class="grid-2">
+      <div class="panel">
+        <div class="panel-head"><h2>Pendapatan per kategori</h2></div>
+        <div id="bars" class="bars"></div>
+      </div>
+      <div class="panel">
+        <div class="panel-head">
+          <h2>Tagihan terbaru</h2>
+          <input class="search" id="searchInv" type="search" placeholder="Cari nama siswa" aria-label="Cari nama siswa">
+        </div>
+        <ul class="inv-list" id="invList"></ul>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- PAKET -->
+<section class="view" id="view-paket">
+  <div class="container">
+    <div class="page-title"><h1>Paket les</h1><p>Pilih paket, lalu langsung buat tagihannya.</p></div>
+    <div class="chips" id="chips" role="tablist"></div>
+    <div class="cards" id="cards"></div>
+  </div>
+</section>
+
+<!-- TAGIHAN -->
+<section class="view" id="view-tagihan">
+  <div class="container narrow">
+    <div class="page-title with-back">
+      <a href="#home" class="icon-btn" aria-label="Kembali ke Home" title="Kembali"><svg viewBox="0 0 24 24"><path d="m15 18-6-6 6-6"/></svg></a>
+      <div><h1>Buat tagihan</h1><p>Isi data siswa dan rincian SPP.</p></div>
+    </div>
+
+    <form id="form" class="panel form" novalidate>
+      <div class="row">
+        <label class="field">Nama siswa
+          <input name="nama" required placeholder="Contoh: Aisyah Putri" autocomplete="off">
+          <small class="err">Nama siswa wajib diisi</small>
+        </label>
+        <label class="field">Kelas
+          <select name="kelas" required></select>
+          <small class="err">Pilih kelas</small>
+        </label>
+      </div>
+      <label class="field">Asal sekolah
+          <input name="sekolah" required placeholder="Contoh: SDN Gubeng 1" autocomplete="off">
+          <small class="err">Asal sekolah wajib diisi</small>
+        </label>
+
+      <div class="items-head">
+        <h2>Rincian SPP</h2>
+        <button type="button" class="btn btn-accent sm" id="addItem">
+          <svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg> Tambah rincian
+        </button>
+      </div>
+      <div id="items"></div>
+
+      <div class="total-bar">
+        <span>Total</span><strong id="total">Rp 0</strong>
+      </div>
+      <button class="btn btn-primary block" type="submit">Buat invoice</button>
+    </form>
+  </div>
+</section>
+
+<!-- INVOICE -->
+<section class="view" id="view-invoice">
+  <div class="container">
+    <div class="page-title with-back">
+      <a href="#tagihan" class="icon-btn" aria-label="Kembali" title="Kembali" id="backInv"><svg viewBox="0 0 24 24"><path d="m15 18-6-6 6-6"/></svg></a>
+      <div><h1>Invoice</h1><p id="invNo"></p></div>
+      <div class="actions">
+        <div class="seg status-seg" role="group" aria-label="Status pembayaran">
+          <button type="button" data-status="belum" id="stBelum">Belum lunas</button>
+          <button type="button" data-status="lunas" id="stLunas">Lunas</button>
+        </div>
+        <button class="btn btn-ghost sm" id="dlPng"><svg viewBox="0 0 24 24"><path d="M12 4v11m0 0-4-4m4 4 4-4M5 20h14"/></svg> PNG</button>
+        <button class="btn btn-primary sm" id="dlPdf"><svg viewBox="0 0 24 24"><path d="M12 4v11m0 0-4-4m4 4 4-4M5 20h14"/></svg> Download PDF</button>
+      </div>
+    </div>
+    <div class="invoice-scroll" id="invScroll"><div class="invoice-frame" id="invFrame"><div id="invoice" class="invoice"></div></div></div>
+  </div>
+</section>
+</main>
+
+<footer class="footer" id="footer"></footer>
+<div class="toast" id="toast" role="status"></div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+<script src="image/logo-data.js"></script>
+<script src="data.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
