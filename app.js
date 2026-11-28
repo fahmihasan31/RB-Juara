@@ -2,12 +2,12 @@
 const $ = (s, el = document) => el.querySelector(s);
 const $$ = (s, el = document) => [...el.querySelectorAll(s)];
 const rp = n => 'Rp ' + (Number(n) || 0).toLocaleString('id-ID');
-const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const CHECK = '<svg viewBox="0 0 24 24"><path d="m5 12 5 5L20 7"/></svg>';
 const TRASH = '<svg viewBox="0 0 24 24"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 12a2 2 0 0 0 2 2h6a2 2 0 0 0 2-2l1-12M9 7V4h6v3"/></svg>';
 
 // ---------- Tanggal (tanpa zona waktu UTC, jadi tidak bergeser sehari/sebulan) ----------
-const BULAN = ['Januari','Februari','Maret','April','Mei','Juni','Juli','Agustus','September','Oktober','November','Desember'];
+const BULAN = ['Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', 'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember'];
 const pad = n => String(n).padStart(2, '0');
 const fmtBulan = k => { const [y, m] = k.split('-'); return `${BULAN[+m - 1]} ${y}`; };
 const fmtTgl = d => { const [y, m, t] = d.split('-'); return `${+t} ${BULAN[+m - 1]} ${y}`; };
@@ -32,10 +32,18 @@ let currentInv = null;
 let items = [];
 
 function loadRiwayat() {
-  try { const s = localStorage.getItem('rb_riwayat_v' + DATA_VERSION); if (s) return JSON.parse(s); } catch (e) {}
+  try { const s = localStorage.getItem('rb_riwayat_v' + DATA_VERSION); if (s) return JSON.parse(s); } catch (e) { }
   return [...RIWAYAT_AWAL];
 }
-function saveRiwayat() { try { localStorage.setItem('rb_riwayat_v' + DATA_VERSION, JSON.stringify(riwayat)); } catch (e) {} }
+function saveRiwayat() {
+  try {
+    localStorage.setItem('rb_riwayat_v' + DATA_VERSION, JSON.stringify(riwayat));
+    return true;
+  } catch (e) {
+    console.warn('Gagal menyimpan riwayat ke localStorage:', e);
+    return false;
+  }
+}
 function toast(msg) { const t = $('#toast'); t.textContent = msg; t.classList.add('show'); clearTimeout(t._t); t._t = setTimeout(() => t.classList.remove('show'), 2400); }
 
 // ---------- Router ----------
@@ -124,7 +132,7 @@ function ddHTML(f, value, groups, ph) {
   const label = cur ? `${esc(cur.t)}${cur.s ? ` <small>${esc(cur.s)}</small>` : ''}` : esc(ph);
   return `<div class="dd" data-f="${f}"><button type="button" class="dd-btn" aria-haspopup="listbox" aria-expanded="false"><span class="${cur ? '' : 'ph'}">${label}</span>${CHEV}</button>
     <div class="dd-menu" role="listbox">${groups.map(g => (g.label ? `<div class="dd-group">${esc(g.label)}</div>` : '') +
-      g.opts.map(o => `<button type="button" role="option" class="dd-opt ${o.v === value ? 'on' : ''}" data-v="${o.v}"><span>${esc(o.t)}</span><small>${esc(o.s || '')}</small></button>`).join('')).join('')}</div></div>`;
+    g.opts.map(o => `<button type="button" role="option" class="dd-opt ${o.v === value ? 'on' : ''}" data-v="${o.v}"><span>${esc(o.t)}</span><small>${esc(o.s || '')}</small></button>`).join('')).join('')}</div></div>`;
 }
 function closeDd(except) { $$('.dd.open').forEach(d => { if (d !== except) { d.classList.remove('open'); $('.dd-btn', d).setAttribute('aria-expanded', 'false'); } }); }
 function toggleDd(dd) {
@@ -238,7 +246,10 @@ form.addEventListener('submit', e => {
     bulan: periodeLabel(lines.map(l => l.key)), items: lines,
     total: lines.reduce((a, l) => a + l.harga * l.qty - l.diskon, 0)
   };
-  riwayat.push(currentInv); saveRiwayat();
+  riwayat.push(currentInv);
+  if (!saveRiwayat()) {
+    toast('Peringatan: gagal menyimpan ke browser (penyimpanan penuh)');
+  }
   resetForm();            // form kosong lagi, jadi tidak membuat invoice dobel
   showInvoice(false);
 });
@@ -320,8 +331,14 @@ async function download(type) {
 }
 $$('.status-seg button').forEach(b => b.onclick = () => {
   if (!currentInv) return;
-  currentInv.status = b.dataset.status; saveRiwayat(); showInvoice(location.hash === '#invoice' && $('#backInv').getAttribute('href') === '#home');
-  toast(currentInv.status === 'lunas' ? 'Status diubah: Lunas' : 'Status diubah: Belum lunas');
+  currentInv.status = b.dataset.status;
+  const saved = saveRiwayat();
+  showInvoice(location.hash === '#invoice' && $('#backInv').getAttribute('href') === '#home');
+  if (!saved) {
+    toast('Status diubah, tapi gagal tersimpan ke penyimpanan browser');
+  } else {
+    toast(currentInv.status === 'lunas' ? 'Status diubah: Lunas' : 'Status diubah: Belum lunas');
+  }
 });
 $('#dlPdf').onclick = () => download('pdf');
 $('#dlPng').onclick = () => download('png');
