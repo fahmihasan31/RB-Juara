@@ -22,6 +22,7 @@
       <li><a href="#home" data-nav="home">Home</a></li>
       <li><a href="#paket" data-nav="paket">Paket les</a></li>
       <li><a href="#tagihan" data-nav="tagihan">Buat tagihan</a></li>
+      <li><a href="#riwayat" data-nav="riwayat">Riwayat</a></li>
     </ul>
   </nav>
 </header>
@@ -103,6 +104,24 @@
       </div>
       <button class="btn btn-primary block" type="submit">Buat invoice</button>
     </form>
+  </div>
+</section>
+
+<!-- RIWAYAT -->
+<section class="view" id="view-riwayat">
+  <div class="container">
+    <div class="page-title"><h1>Riwayat tagihan</h1></div>
+    <div class="panel">
+      <div class="filters">
+        <input type="search" id="fCari" placeholder="Cari nama atau sekolah" aria-label="Cari nama atau sekolah" autocomplete="off">
+        <select id="fStatus" aria-label="Status"><option value="">Semua status</option><option value="lunas">Lunas</option><option value="belum">Belum lunas</option></select>
+        <span class="tgl kosong"><input type="date" id="fTanggal" aria-label="Pilih tanggal"><span aria-hidden="true">Pilih tanggal</span></span>
+      </div>
+      <table class="hist">
+        <thead><tr><th>Siswa</th><th>Tanggal</th><th>Total</th><th>Status</th><th>Aksi</th></tr></thead>
+        <tbody id="histList"></tbody>
+      </table>
+    </div>
   </div>
 </section>
 

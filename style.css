@@ -247,3 +247,42 @@ select{appearance:none;-webkit-appearance:none;padding-right:38px;background:#ff
 @media(max-width:640px){.with-back .actions{flex-wrap:wrap}.status-seg{width:100%}.status-seg button{flex:1}}
 
 .inv-pay .paid-note{margin-top:6px;color:#2E9E6B;font-weight:600;font-size:12.5px}
+
+/* Riwayat */
+.filters{display:grid;grid-template-columns:1fr 180px 180px;gap:10px;margin-bottom:14px}
+.filters input,.filters select{height:48px}
+.hist{width:100%;border-collapse:collapse;font-size:.9rem}
+.hist th{text-align:left;color:var(--muted);font-size:.78rem;padding:8px;border-bottom:1px solid var(--line)}
+.hist td{padding:12px 8px;border-bottom:1px solid var(--line);vertical-align:middle}
+.hist td small{display:block;color:var(--muted);font-size:.78rem}
+.hist .st{font-size:.8rem;margin:0}
+.aksi{display:flex;gap:6px}
+.aksi .btn{white-space:nowrap;padding:7px 12px}
+.btn-danger{background:#fff;color:var(--err);border-color:var(--err)}
+.btn-danger:hover{background:var(--err);color:#fff}
+@media(max-width:860px){
+  .hist thead{display:none}
+  .hist,.hist tbody,.hist tr,.hist td{display:block}
+  .hist tr{padding:10px 0;border-bottom:1px solid var(--line)}
+  .hist td{border:0;padding:4px 0}
+  .hist td[data-l]{display:flex;justify-content:space-between;gap:12px;text-align:right}
+  .hist td[data-l]::before{content:attr(data-l);color:var(--muted)}
+  .aksi{flex-wrap:wrap;margin-top:6px}
+  .aksi .btn{flex:1}
+}
+.tgl{position:relative;display:block}
+.tgl input{cursor:pointer;color-scheme:light}
+.tgl span{display:none}
+@supports selector(::-webkit-datetime-edit){
+  .tgl.kosong input:not(:focus)::-webkit-datetime-edit{opacity:0}
+  .tgl.kosong input:not(:focus) + span{display:block;position:absolute;left:15px;top:50%;transform:translateY(-50%);color:var(--muted);font-size:.95rem;pointer-events:none}
+}
+@media(max-width:640px){.filters{grid-template-columns:1fr}}
+/* Navbar 4 menu: pakai tombol menu lebih awal agar tidak sesak */
+@media(max-width:760px){
+  .nav{width:100%;justify-content:space-between;border-radius:18px;gap:0}
+  .burger{display:block}
+  .links{display:none;position:absolute;top:calc(100% + 8px);left:0;right:0;flex-direction:column;background:var(--card);border:1px solid var(--line);border-radius:18px;padding:8px;box-shadow:var(--shadow)}
+  .links.open{display:flex}
+  .links a{border-radius:12px}
+}

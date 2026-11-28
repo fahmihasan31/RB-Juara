@@ -56,7 +56,7 @@ const BIAYA_LAIN = [
 
 // Riwayat tagihan contoh (muncul di dashboard). Tagihan baru dari form ditambahkan otomatis.
 // Ubah angka DATA_VERSION kalau Anda mengedit data di bawah, agar browser memuat ulang data contoh.
-const DATA_VERSION = 4;
+const DATA_VERSION = 5;
 const RIWAYAT_AWAL = [
   // { no: 'INV-20261001-001', tanggal: '2026-10-01', nama: 'Aisyah Putri', kelas: 'SD 5', sekolah: 'SDN Gubeng 1',
   //   bulan: 'Oktober 2026', total: 350000,

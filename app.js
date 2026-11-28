@@ -30,6 +30,7 @@ let riwayat = loadRiwayat();
 let filterJenis = 'all';
 let currentInv = null;
 let items = [];
+let invBack = '#tagihan'; // halaman tujuan tombol kembali di invoice
 
 function loadRiwayat() {
   try { const s = localStorage.getItem('rb_riwayat_v' + DATA_VERSION); if (s) return JSON.parse(s); } catch (e) { }
@@ -49,12 +50,13 @@ function toast(msg) { const t = $('#toast'); t.textContent = msg; t.classList.ad
 // ---------- Router ----------
 function route() {
   const name = location.hash.slice(1) || 'home';
-  const id = ['home', 'paket', 'tagihan', 'invoice'].includes(name) ? name : 'home';
+  const id = ['home', 'paket', 'tagihan', 'riwayat', 'invoice'].includes(name) ? name : 'home';
   if (id === 'invoice' && !currentInv) return (location.hash = '#home');
   $$('.view').forEach(v => v.classList.toggle('active', v.id === 'view-' + id));
-  $$('[data-nav]').forEach(a => a.classList.toggle('active', a.dataset.nav === id || (id === 'invoice' && a.dataset.nav === 'tagihan')));
+  $$('[data-nav]').forEach(a => a.classList.toggle('active', a.dataset.nav === id || (id === 'invoice' && a.dataset.nav === (invBack === '#riwayat' ? 'riwayat' : 'tagihan'))));
   $('#links').classList.remove('open'); $('#burger').setAttribute('aria-expanded', 'false');
   if (id === 'home') renderDashboard();
+  if (id === 'riwayat') filterRiwayat();
   if (id === 'invoice') fitInvoice();
   window.scrollTo({ top: 0 });
 }
@@ -87,13 +89,62 @@ function renderDashboard() {
 function renderInvList() {
   const q = $('#searchInv').value.trim().toLowerCase();
   const list = [...riwayat].reverse().filter(r => r.nama.toLowerCase().includes(q)).slice(0, 8);
-  $('#invList').innerHTML = list.length ? list.map(r =>
-    `<li><button class="inv-item" data-no="${esc(r.no)}"><span class="avatar">${esc(r.nama[0].toUpperCase())}</span>
-     <div><b>${esc(r.nama)}</b><small>${esc(r.kelas)} · ${esc(r.bulan)}</small></div><span class="amt">${rp(r.total)}<em class="st ${r.status === 'lunas' ? 'ok' : 'no'}">${r.status === 'lunas' ? 'Lunas' : 'Belum lunas'}</em></span></button></li>`).join('')
-    : '<li class="empty">Tagihan tidak ditemukan.</li>';
-  $$('.inv-item').forEach(b => b.onclick = () => { currentInv = riwayat.find(r => r.no === b.dataset.no); showInvoice(true); });
+  $('#invList').innerHTML = list.length ? list.map(invRow).join('') : '<li class="empty">Tagihan tidak ditemukan.</li>';
+  bindInvRows($('#invList'), '#home');
+}
+function invRow(r) {
+  const lunas = r.status === 'lunas';
+  return `<li><button class="inv-item" data-no="${esc(r.no)}"><span class="avatar">${esc(r.nama[0].toUpperCase())}</span>
+     <div><b>${esc(r.nama)}</b><small>${esc(r.kelas)} · ${esc(r.bulan)}</small></div><span class="amt">${rp(r.total)}<em class="st ${lunas ? 'ok' : 'no'}">${lunas ? 'Lunas' : 'Belum lunas'}</em></span></button></li>`;
+}
+function bindInvRows(box, back) {
+  $$('.inv-item', box).forEach(b => b.onclick = () => { currentInv = riwayat.find(r => r.no === b.dataset.no); showInvoice(back); });
 }
 $('#searchInv').addEventListener('input', renderInvList);
+
+// ---------- Riwayat ----------
+// tanggal tiap rincian (tagihan lama tanpa tanggal rincian memakai tanggal terbit)
+const tglRincian = r => [...new Set(r.items.map(l => l.tgl || r.tanggal))].sort();
+function filterRiwayat() {
+  const q = $('#fCari').value.trim().toLowerCase(), status = $('#fStatus').value, tgl = $('#fTanggal').value;
+  $('#fTanggal').parentElement.classList.toggle('kosong', !tgl);
+  const list = riwayat.filter(r =>
+    [r.nama, r.sekolah].some(v => String(v || '').toLowerCase().includes(q)) &&
+    (!status || (r.status === 'lunas' ? 'lunas' : 'belum') === status) &&
+    (!tgl || tglRincian(r).includes(tgl))
+  ).reverse();
+  $('#histList').innerHTML = list.length ? list.map(r => {
+    const lunas = r.status === 'lunas';
+    return `<tr data-no="${esc(r.no)}">
+      <td><b>${esc(r.nama)}</b><small>${esc(r.kelas)} · ${esc(r.sekolah || '-')}</small><small>${esc(r.no)}</small></td>
+      <td data-l="Tanggal">${tglRincian(r).map(fmtTgl).join('<br>')}</td>
+      <td data-l="Total"><b>${rp(r.total)}</b></td>
+      <td data-l="Status"><em class="st ${lunas ? 'ok' : 'no'}">${lunas ? 'Lunas' : 'Belum lunas'}</em></td>
+      <td><div class="aksi">
+        <button type="button" class="btn btn-primary sm" data-act="lihat">Lihat</button>
+        <button type="button" class="btn btn-ghost sm" data-act="status">${lunas ? 'Batal lunas' : 'Tandai lunas'}</button>
+        <button type="button" class="btn btn-danger sm" data-act="hapus">Hapus</button>
+      </div></td></tr>`;
+  }).join('') : `<tr><td colspan="5" class="empty">${riwayat.length ? 'Tagihan tidak ditemukan.' : 'Belum ada tagihan.'}</td></tr>`;
+}
+['fCari', 'fStatus', 'fTanggal'].forEach(id => ['input', 'change'].forEach(ev => $('#' + id).addEventListener(ev, filterRiwayat)));
+// klik di mana saja pada kotak tanggal langsung membuka kalender
+$('#fTanggal').addEventListener('click', e => { try { e.target.showPicker(); } catch (err) { } });
+$('#histList').addEventListener('click', e => {
+  const btn = e.target.closest('[data-act]'); if (!btn) return;
+  const r = riwayat.find(x => x.no === btn.closest('tr').dataset.no); if (!r) return;
+  const act = btn.dataset.act;
+  if (act === 'lihat') { currentInv = r; return showInvoice('#riwayat'); }
+  if (act === 'status') r.status = r.status === 'lunas' ? 'belum' : 'lunas';
+  else {
+    if (!confirm(`Hapus tagihan ${r.no} a.n. ${r.nama}? Data tidak bisa dikembalikan.`)) return;
+    riwayat = riwayat.filter(x => x !== r);
+    if (currentInv === r) currentInv = null;
+  }
+  const saved = saveRiwayat();
+  filterRiwayat();
+  toast(!saved ? 'Gagal tersimpan ke penyimpanan browser' : act === 'hapus' ? 'Tagihan dihapus' : 'Status diubah');
+});
 
 // ---------- Paket ----------
 function renderPaket() {
@@ -251,18 +302,19 @@ form.addEventListener('submit', e => {
     toast('Peringatan: gagal menyimpan ke browser (penyimpanan penuh)');
   }
   resetForm();            // form kosong lagi, jadi tidak membuat invoice dobel
-  showInvoice(false);
+  showInvoice('#tagihan');
 });
 
 // ---------- Invoice ----------
-function showInvoice(fromHome) {
+function showInvoice(back = invBack) {
+  invBack = back;
   const r = currentInv;
   const jml = l => l.harga * (l.qty || 1) - (l.diskon || 0);
   const ada = r.items.some(l => l.diskon > 0);
   const sub = r.items.reduce((a, l) => a + l.harga * (l.qty || 1), 0), dsk = r.items.reduce((a, l) => a + (l.diskon || 0), 0);
   $('#invNo').textContent = r.no;
-  $('#backInv').setAttribute('href', fromHome ? '#home' : '#tagihan');
-  $('#backInv').title = fromHome ? 'Kembali ke Home' : 'Buat tagihan baru';
+  $('#backInv').setAttribute('href', back);
+  $('#backInv').title = { '#home': 'Kembali ke Home', '#riwayat': 'Kembali ke Riwayat' }[back] || 'Buat tagihan baru';
   const lunas = r.status === 'lunas';
   $('#stBelum').classList.toggle('on', !lunas); $('#stLunas').classList.toggle('on', lunas);
   const tglItem = l => l.tgl ? fmtTgl(l.tgl) : (l.bulan || r.bulan);
@@ -333,7 +385,7 @@ $$('.status-seg button').forEach(b => b.onclick = () => {
   if (!currentInv) return;
   currentInv.status = b.dataset.status;
   const saved = saveRiwayat();
-  showInvoice(location.hash === '#invoice' && $('#backInv').getAttribute('href') === '#home');
+  showInvoice();
   if (!saved) {
     toast('Status diubah, tapi gagal tersimpan ke penyimpanan browser');
   } else {
