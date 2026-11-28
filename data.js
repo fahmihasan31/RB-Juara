@@ -44,8 +44,8 @@ const PAKET = [
   { id: 'a1', jenis: 'sma', nama: 'SMA Private', ket: 'Private', harga: 750000, pertemuan: 3 },
   { id: 'a2', jenis: 'sma', nama: 'SMA SP', ket: 'SP', harga: 450000, pertemuan: 3 },
   { id: 'a3', jenis: 'sma', nama: 'SMA Reguler', ket: 'Reguler', harga: 350000, pertemuan: 3 },
-  { id: 'a3', jenis: 'progsus', nama: 'STS', ket: 'Program Khusus', harga: 150000, pertemuan: null },
-  { id: 'a3', jenis: 'progsus', nama: 'SAS', ket: 'Program Khusus', harga: 150000, pertemuan: null },
+  { id: 'p1', jenis: 'progsus', nama: 'STS', ket: 'Program Khusus', harga: 150000, pertemuan: null },
+  { id: 'p2', jenis: 'progsus', nama: 'SAS', ket: 'Program Khusus', harga: 150000, pertemuan: null },
 ];
 
 const KELAS = ['TK A', 'TK B', 'SD 1', 'SD 2', 'SD 3', 'SD 4', 'SD 5', 'SD 6', 'SMP 7', 'SMP 8', 'SMP 9', 'SMA 10', 'SMA 11', 'SMA 12'];
