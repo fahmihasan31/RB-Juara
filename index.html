@@ -86,10 +86,16 @@
           <small class="err">Pilih kelas</small>
         </label>
       </div>
-      <label class="field">Asal sekolah
+      <div class="row">
+        <label class="field">Asal sekolah
           <input name="sekolah" required placeholder="Contoh: SDN Gubeng 1" autocomplete="off">
           <small class="err">Asal sekolah wajib diisi</small>
         </label>
+        <label class="field">Jatuh tempo
+          <span class="tgl kosong"><input type="date" name="jatuhTempo" required><span aria-hidden="true">Pilih tanggal jatuh tempo</span></span>
+          <small class="err">Pilih tanggal jatuh tempo</small>
+        </label>
+      </div>
 
       <div class="items-head">
         <h2>Rincian SPP</h2>
@@ -114,13 +120,14 @@
     <div class="panel">
       <div class="filters">
         <input type="search" id="fCari" placeholder="Cari nama atau sekolah" aria-label="Cari nama atau sekolah" autocomplete="off">
-        <select id="fStatus" aria-label="Status"><option value="">Semua status</option><option value="lunas">Lunas</option><option value="belum">Belum lunas</option></select>
+        <select id="fStatus" aria-label="Status"><option value="">Semua status</option><option value="lunas">Lunas</option><option value="belum">Belum lunas</option><option value="telat">Terlambat</option></select>
         <span class="tgl kosong"><input type="date" id="fTanggal" aria-label="Pilih tanggal"><span aria-hidden="true">Pilih tanggal</span></span>
       </div>
       <table class="hist">
-        <thead><tr><th>Siswa</th><th>Tanggal</th><th>Total</th><th>Status</th><th>Aksi</th></tr></thead>
+        <thead><tr><th>Siswa</th><th>Tanggal</th><th>Jatuh tempo</th><th>Total</th><th>Status</th><th>Aksi</th></tr></thead>
         <tbody id="histList"></tbody>
       </table>
+      <div class="pager" id="pager"></div>
     </div>
   </div>
 </section>

@@ -286,3 +286,64 @@ select{appearance:none;-webkit-appearance:none;padding-right:38px;background:#ff
   .links.open{display:flex}
   .links a{border-radius:12px}
 }
+
+/* ===== Jatuh tempo, status & aksi riwayat ===== */
+.tgl span{font-weight:500}
+.field .tgl input{min-height:46px}
+.inv-meta dd small{display:block;color:#7B869D;font-weight:500;font-size:11.5px;line-height:1.4}
+
+.hist td{vertical-align:middle}
+.jt-date{font-weight:600}
+.jt-none{color:var(--muted)}
+.hist td small.jt{color:var(--muted);font-weight:600}
+.hist td small.jt.soon{color:#B7791F}
+.hist td small.jt.late{color:var(--err)}
+
+.badge{display:inline-flex;align-items:center;gap:7px;padding:5px 11px;border-radius:999px;font-size:.78rem;font-weight:700;white-space:nowrap;line-height:1.2}
+.badge::before{content:"";width:7px;height:7px;border-radius:50%;background:currentColor}
+.badge.lunas{background:#EAF7F1;color:#1F7A52}
+.badge.belum{background:#FFF3D6;color:#9A6A00}
+.badge.telat{background:#FCEEEE;color:#B73232}
+
+.hist tr.late td{background:#FEF7F7}
+.hist td{transition:background .8s}
+.hist tr.flash td{background:#FFF1C9}
+
+.aksi{align-items:center}
+.aksi .btn{gap:7px;font-weight:600}
+.aksi .btn svg{width:16px;height:16px}
+.btn-ok{background:#fff;color:#1F7A52;border-color:#2E9E6B}
+.btn-ok:hover{background:#2E9E6B;color:#fff}
+.hist td:last-child{white-space:nowrap}
+
+/* Tabel 6 kolom: tampilan kartu dipakai lebih awal agar tidak sesak */
+@media(min-width:861px) and (max-width:1020px){
+  .hist thead{display:none}
+  .hist,.hist tbody,.hist tr,.hist td{display:block}
+  .hist tr{padding:10px 0;border-bottom:1px solid var(--line)}
+  .hist td{border:0;padding:4px 0}
+  .hist td[data-l]{display:flex;justify-content:space-between;gap:12px;text-align:right}
+  .hist td[data-l]::before{content:attr(data-l);color:var(--muted)}
+  .aksi{margin-top:6px}
+  .aksi .btn{flex:1}
+  .hist td:last-child{white-space:normal}
+}
+@media(max-width:860px){.hist td:last-child{white-space:normal}.aksi .btn{justify-content:center}}
+
+/* Tombol aksi riwayat: lebar seragam supaya semua baris rapi sejajar */
+.aksi{display:grid;grid-template-columns:96px 134px 98px;gap:8px;justify-content:start}
+.aksi .btn{width:100%;padding-left:8px;padding-right:8px;white-space:nowrap}
+@media(max-width:1020px){.aksi{grid-template-columns:repeat(3,1fr)}}
+@media(max-width:480px){.aksi{grid-template-columns:1fr 1fr}.aksi .btn[data-act=lihat]{grid-column:1 / -1}}
+
+/* Pagination riwayat */
+#view-riwayat .panel{scroll-margin-top:80px}
+.pager{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin-top:16px;padding-top:16px;border-top:1px solid var(--line)}
+.pg-info{color:var(--muted);font-size:.85rem}
+.pg-nav{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+.pg-btn{font:inherit;font-size:.85rem;font-weight:600;min-width:38px;height:38px;padding:0 12px;border-radius:10px;border:1px solid var(--line);background:#fff;color:var(--ink);cursor:pointer;transition:.2s}
+.pg-btn:hover:not(:disabled):not(.on){border-color:var(--ink);background:var(--soft)}
+.pg-btn.on{background:var(--ink);color:#fff;border-color:var(--ink);cursor:default}
+.pg-btn:disabled{opacity:.4;cursor:not-allowed}
+.pg-gap{color:var(--muted);padding:0 4px}
+@media(max-width:640px){.pager{flex-direction:column;align-items:stretch;text-align:center}.pg-nav{justify-content:center}}
