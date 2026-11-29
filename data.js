@@ -8,7 +8,11 @@ const USAHA = {
   nama: 'Rumah Belajar Juara',
   tagline: 'Les privat & kelompok',
   alamat: 'Jl. Letjend Suprapto No.58b, Kepatihan, Kec. Tulungagung, Kabupaten Tulungagung, Jawa Timur 66219',
-  bank: 'BCA', rekening: '048 250 6419', atasNama: 'Marcelina Eka Puteri'
+  // metode pembayaran: tampil di invoice & jadi pilihan saat tagihan ditandai lunas
+  rekening: [
+    { bank: 'BCA', nomor: '048 250 6419', atasNama: 'Marcelina Eka Puteri' },
+    { bank: 'BRI', nomor: '0110 0105 4654 507', atasNama: 'Else Herlina' }
+  ]
 };
 
 // Logo: file ada di folder image/. Untuk invoice (PNG/PDF) dipakai salinan data-URI dari image/logo-data.js
@@ -56,7 +60,7 @@ const BIAYA_LAIN = [
 
 // Riwayat tagihan contoh (muncul di dashboard). Tagihan baru dari form ditambahkan otomatis.
 // Ubah angka DATA_VERSION kalau Anda mengedit data di bawah, agar browser memuat ulang data contoh.
-const DATA_VERSION = 5;
+const DATA_VERSION = 7;
 const RIWAYAT_AWAL = [
   // { no: 'INV-20261001-001', tanggal: '2026-10-01', nama: 'Aisyah Putri', kelas: 'SD 5', sekolah: 'SDN Gubeng 1',
   //   bulan: 'Oktober 2026', total: 350000,

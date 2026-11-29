@@ -72,15 +72,22 @@
   <div class="container narrow">
     <div class="page-title with-back">
       <a href="#home" class="icon-btn" aria-label="Kembali ke Home" title="Kembali"><svg viewBox="0 0 24 24"><path d="m15 18-6-6 6-6"/></svg></a>
-      <div><h1>Buat tagihan</h1><p>Isi data siswa dan rincian SPP.</p></div>
+      <div><h1>Buat tagihan</h1><p>Pilih siswa, lalu isi rincian SPP.</p></div>
     </div>
 
     <form id="form" class="panel form" novalidate>
+      <h2 class="step"><span>1</span> Data siswa</h2>
       <div class="row">
-        <label class="field">Nama siswa
-          <input name="nama" required placeholder="Contoh: Aisyah Putri" autocomplete="off">
+        <div class="field">
+          <label for="fNama">Nama siswa</label>
+          <div class="sug-wrap">
+            <input id="fNama" name="nama" required placeholder="Pilih atau ketik nama siswa" autocomplete="off" role="combobox" aria-autocomplete="list" aria-controls="sugSiswa" aria-expanded="false">
+            <button type="button" class="sug-toggle" id="sugToggle" tabindex="-1" aria-label="Buka daftar siswa" title="Daftar siswa"><svg viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></svg></button>
+            <div class="sug" id="sugSiswa" role="listbox" aria-label="Siswa yang sudah ada" hidden></div>
+          </div>
+          <small class="info" id="infoSiswa" aria-live="polite"></small>
           <small class="err">Nama siswa wajib diisi</small>
-        </label>
+        </div>
         <label class="field">Kelas
           <select name="kelas" required></select>
           <small class="err">Pilih kelas</small>
@@ -98,12 +105,13 @@
       </div>
 
       <div class="items-head">
-        <h2>Rincian SPP</h2>
-        <button type="button" class="btn btn-accent sm" id="addItem">
+        <h2 class="step"><span>2</span> Rincian SPP</h2>
+        <button type="button" class="btn btn-add sm" id="addItem">
           <svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg> Tambah rincian
         </button>
       </div>
       <div id="items"></div>
+      <div class="dobel" id="dobel" role="alert" hidden></div>
 
       <div class="total-bar">
         <span>Total</span><strong id="total">Rp 0</strong>
@@ -123,10 +131,7 @@
         <select id="fStatus" aria-label="Status"><option value="">Semua status</option><option value="lunas">Lunas</option><option value="belum">Belum lunas</option><option value="telat">Terlambat</option></select>
         <span class="tgl kosong"><input type="date" id="fTanggal" aria-label="Pilih tanggal"><span aria-hidden="true">Pilih tanggal</span></span>
       </div>
-      <table class="hist">
-        <thead><tr><th>Siswa</th><th>Tanggal</th><th>Jatuh tempo</th><th>Total</th><th>Status</th><th>Aksi</th></tr></thead>
-        <tbody id="histList"></tbody>
-      </table>
+      <div class="grp-list" id="histList"></div>
       <div class="pager" id="pager"></div>
     </div>
   </div>
@@ -153,6 +158,13 @@
 </main>
 
 <footer class="footer" id="footer"></footer>
+<div class="modal" id="modal" hidden role="dialog" aria-modal="true" aria-label="Detail tagihan siswa"><div class="modal-card" id="modalCard" tabindex="-1"></div></div>
+<dialog class="bayar" id="bayar" aria-labelledby="byJudul">
+  <h2 id="byJudul">Dibayar lewat apa?</h2>
+  <p id="byInfo"></p>
+  <div class="by-list" id="byList"></div>
+  <button type="button" class="btn btn-ghost block" id="byBatal">Batal</button>
+</dialog>
 <div class="toast" id="toast" role="status"></div>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>

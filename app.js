@@ -58,6 +58,8 @@ function toast(msg) { const t = $('#toast'); t.textContent = msg; t.classList.ad
 
 // ---------- Router ----------
 function route() {
+  $('#bayar').close();
+  tutupDetail(false);
   const name = location.hash.slice(1) || 'home';
   const id = ['home', 'paket', 'tagihan', 'riwayat', 'invoice'].includes(name) ? name : 'home';
   if (id === 'invoice' && !currentInv) return (location.hash = '#home');
@@ -67,10 +69,11 @@ function route() {
   if (id === 'home') renderDashboard();
   if (id === 'riwayat') { hal = 1; filterRiwayat(); }
   if (id === 'invoice') fitInvoice();
+  if (id === 'tagihan') infoSiswa(); // riwayat bisa berubah sejak form terakhir dibuka
   window.scrollTo({ top: 0 });
-  if (id === 'riwayat' && focusNo) {
-    const tr = $$('#histList tr').find(t => t.dataset.no === focusNo); focusNo = null;
-    if (tr) { tr.classList.add('flash'); tr.scrollIntoView({ block: 'center' }); setTimeout(() => tr.classList.remove('flash'), 2400); }
+  if (id === 'riwayat' && focusNo) { // dari Home: buka pop up siswanya & sorot tagihannya
+    const r = riwayat.find(x => x.no === focusNo); focusNo = null;
+    if (r) bukaDetail(kunciSiswa(r), r.no);
   }
 }
 window.addEventListener('hashchange', route);
@@ -80,7 +83,7 @@ window.addEventListener('resize', fitInvoice);
 const lineJenis = l => l.jenis || PAKET.find(p => p.nama === l.nama)?.jenis || 'lain';
 function renderDashboard() {
   const total = riwayat.reduce((a, r) => a + r.total, 0);
-  const siswa = new Set(riwayat.map(r => r.nama.trim().toLowerCase())).size;
+  const siswa = new Set(riwayat.map(kunciSiswa)).size;
   $('#stats').innerHTML = [
     ['Total siswa', siswa, ''], ['Total tagihan', riwayat.length, ''],
     ['Paket aktif', PAKET.length, ''], ['Total pendapatan', rp(total), 'hl']
@@ -122,38 +125,92 @@ function bindInvRows(box) {
 }
 $('#searchInv').addEventListener('input', renderInvList);
 
-// ---------- Riwayat ----------
+// ---------- Riwayat (dikelompokkan per siswa, rincian di pop up) ----------
+// Siswa yang sama = nama + asal sekolah yang sama (huruf besar/kecil & spasi berlebih diabaikan)
+const norm = s => String(s || '').trim().toLowerCase().replace(/\s+/g, ' ');
+const kunciSiswa = r => norm(r.nama) + '|' + norm(r.sekolah);
 // tanggal tiap rincian (tagihan lama tanpa tanggal rincian memakai tanggal terbit)
 const tglRincian = r => [...new Set(r.items.map(l => l.tgl || r.tanggal))].sort();
-function filterRiwayat() {
+const ringkas = r => {
+  const u = [...new Set(r.items.map(l => l.nama))], t = u.slice(0, 3).join(' + ');
+  return u.length > 3 ? `${t} + ${u.length - 3} lainnya` : t;
+};
+// bulan tagihan = bulan dari tanggal tiap rincian (tagihan lama tanpa tanggal rincian memakai tanggal terbit)
+const bulanKeys = r => [...new Set(tglRincian(r).map(d => d.slice(0, 7)))].sort();
+const bulanLabel = r => { const k = bulanKeys(r); return k.length > 1 ? `${fmtBulan(k[0])} – ${fmtBulan(k[k.length - 1])}` : fmtBulan(k[0]); };
+const cocokStatus = (r, st) => !st || (st === 'belum' ? r.status !== 'lunas' : statusDari(r) === st);
+let mdStatus = '', mdBulan = ''; // filter di pop up detail
+const PLUS = '<svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>';
+const CLOSE = '<svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg>';
+const tagihanSiswa = key => [...riwayat].reverse().filter(r => kunciSiswa(r) === key); // terbaru dulu
+let modalKey = null; // siswa yang sedang dibuka di pop up
+
+function cocokRiwayat() { // tagihan yang lolos filter, terbaru dulu
   const q = $('#fCari').value.trim().toLowerCase(), status = $('#fStatus').value, tgl = $('#fTanggal').value;
-  $('#fTanggal').parentElement.classList.toggle('kosong', !tgl);
-  const semua = riwayat.filter(r =>
+  return riwayat.filter(r =>
     [r.nama, r.sekolah].some(v => String(v || '').toLowerCase().includes(q)) &&
     (!status || (status === 'belum' ? r.status !== 'lunas' : statusDari(r) === status)) &&
     (!tgl || tglRincian(r).includes(tgl))
   ).reverse();
-  if (focusNo) { const i = semua.findIndex(r => r.no === focusNo); if (i >= 0) hal = Math.floor(i / PER_HAL) + 1; }
-  const maks = Math.max(1, Math.ceil(semua.length / PER_HAL));
+}
+function kelompokRiwayat(list) { // daftar siswa (urut tagihan terbaru); angka dihitung dari SEMUA tagihan siswa itu
+  const keys = [...new Set(list.map(kunciSiswa))];
+  return keys.map(key => ({ key, inv: tagihanSiswa(key) }));
+}
+function ringkasSiswa(inv) {
+  const total = inv.reduce((a, r) => a + r.total, 0);
+  const sisa = inv.filter(r => r.status !== 'lunas').reduce((a, r) => a + r.total, 0);
+  const telat = inv.filter(r => statusDari(r) === 'telat').length, belum = inv.filter(r => statusDari(r) === 'belum').length;
+  return { total, sisa, telat, belum };
+}
+function invRowRw(r) {
+  const s = statusDari(r), lunas = s === 'lunas';
+  return `<div class="inv-row ${s === 'telat' ? 'late' : ''}" data-no="${esc(r.no)}">
+    <div class="ir-main"><b>${esc(r.no)}</b><small class="rc">${esc(ringkas(r))}</small></div>
+    <div class="ir-cell" data-l="Bulan"><div><b>${esc(bulanLabel(r))}</b><small>Terbit ${fmtTgl(r.tanggal)}</small></div></div>
+    <div class="ir-cell" data-l="Jatuh tempo">${r.jatuhTempo ? `<div><span class="jt-date">${fmtTgl(r.jatuhTempo)}</span>${jtInfo(r)}</div>` : '<span class="jt-none">–</span>'}</div>
+    <div class="ir-cell" data-l="Total"><b>${rp(r.total)}</b></div>
+    <div class="ir-cell" data-l="Status"><div><span class="badge ${s}">${LABEL_STATUS[s]}</span>${lunas ? `<small class="metode">${esc(labelMetode(r.metode))}</small>` : ''}</div></div>
+    <div class="aksi">
+      <button type="button" class="btn btn-primary sm" data-act="lihat" title="Buka invoice">${EYE} Lihat</button>
+      ${lunas
+        ? `<button type="button" class="btn btn-ghost sm" data-act="status" title="Kembalikan ke belum lunas">${UNDO} Batal lunas</button>`
+        : `<button type="button" class="btn btn-ok sm" data-act="status" title="Tandai tagihan ini sudah dibayar">${CHECK} Tandai lunas</button>`}
+      <button type="button" class="btn btn-danger sm" data-act="hapus" title="Hapus tagihan">${TRASH} Hapus</button>
+    </div></div>`;
+}
+// Kartu siswa: ukuran selalu sama, apa pun statusnya (hanya satu badge)
+function grupHTML(g) {
+  const p = g.inv[0], { total, sisa, telat, belum } = ringkasSiswa(g.inv);
+  const badge = telat ? `<span class="badge telat">${telat} terlambat</span>` : belum ? `<span class="badge belum">${belum} belum lunas</span>` : '<span class="badge lunas">Lunas semua</span>';
+  return `<div class="grp ${telat ? 'late' : ''}" data-key="${esc(g.key)}">
+    <div class="grp-id"><span class="avatar">${esc((p.nama.trim()[0] || '?').toUpperCase())}</span>
+      <span class="grp-name"><b>${esc(p.nama)}</b><small>${esc(p.kelas)} · ${esc(p.sekolah || '-')}</small></span></div>
+    <div class="grp-stats">
+      <div><span>Tagihan</span><b>${g.inv.length}</b></div>
+      <div><span>Total</span><b>${rp(total)}</b></div>
+      <div><span>Belum dibayar</span><b class="${sisa ? 'due' : 'zero'}">${rp(sisa)}</b></div>
+    </div>
+    <div class="grp-badge">${badge}</div>
+    <div class="grp-act">
+      <button type="button" class="btn btn-primary sm" data-act="detail" title="Lihat semua tagihan siswa ini">${EYE} Detail</button>
+      <button type="button" class="btn btn-add sm" data-act="baru" title="Buat tagihan baru untuk siswa ini">${PLUS} Tagihan baru</button>
+    </div></div>`;
+}
+function filterRiwayat() {
+  const tgl = $('#fTanggal').value;
+  $('#fTanggal').parentElement.classList.toggle('kosong', !tgl);
+  const grup = kelompokRiwayat(cocokRiwayat());
+  if (focusNo) { // dari Home: pindah ke halaman yang berisi siswanya
+    const i = grup.findIndex(g => g.inv.some(r => r.no === focusNo));
+    if (i >= 0) hal = Math.floor(i / PER_HAL) + 1;
+  }
+  const maks = Math.max(1, Math.ceil(grup.length / PER_HAL));
   hal = Math.min(Math.max(1, hal), maks);
-  const list = semua.slice((hal - 1) * PER_HAL, hal * PER_HAL);
-  renderPager(semua.length, maks);
-  $('#histList').innerHTML = list.length ? list.map(r => {
-    const s = statusDari(r), lunas = s === 'lunas';
-    return `<tr data-no="${esc(r.no)}" class="${s === 'telat' ? 'late' : ''}">
-      <td><b>${esc(r.nama)}</b><small>${esc(r.kelas)} · ${esc(r.sekolah || '-')}</small><small>${esc(r.no)}</small></td>
-      <td data-l="Tanggal">${tglRincian(r).map(fmtTgl).join('<br>')}</td>
-      <td data-l="Jatuh tempo">${r.jatuhTempo ? `<div><span class="jt-date">${fmtTgl(r.jatuhTempo)}</span>${jtInfo(r)}</div>` : '<span class="jt-none">–</span>'}</td>
-      <td data-l="Total"><b>${rp(r.total)}</b></td>
-      <td data-l="Status"><span class="badge ${s}">${LABEL_STATUS[s]}</span></td>
-      <td><div class="aksi">
-        <button type="button" class="btn btn-primary sm" data-act="lihat" title="Buka invoice">${EYE} Lihat</button>
-        ${lunas
-          ? `<button type="button" class="btn btn-ghost sm" data-act="status" title="Kembalikan ke belum lunas">${UNDO} Batal lunas</button>`
-          : `<button type="button" class="btn btn-ok sm" data-act="status" title="Tandai tagihan ini sudah dibayar">${CHECK} Tandai lunas</button>`}
-        <button type="button" class="btn btn-danger sm" data-act="hapus" title="Hapus tagihan">${TRASH} Hapus</button>
-      </div></td></tr>`;
-  }).join('') : `<tr><td colspan="6" class="empty">${riwayat.length ? 'Tagihan tidak ditemukan.' : 'Belum ada tagihan.'}</td></tr>`;
+  renderPager(grup.length, maks);
+  $('#histList').innerHTML = grup.length
+    ? grup.slice((hal - 1) * PER_HAL, hal * PER_HAL).map(grupHTML).join('')
+    : `<div class="empty">${riwayat.length ? 'Tagihan tidak ditemukan.' : 'Belum ada tagihan.'}</div>`;
 }
 function renderPager(total, maks) {
   const p = $('#pager');
@@ -163,7 +220,7 @@ function renderPager(total, maks) {
     if (i === 1 || i === maks || Math.abs(i - hal) <= 1) nomor.push(i);
     else if (nomor[nomor.length - 1] !== '…') nomor.push('…');
   }
-  p.innerHTML = `<span class="pg-info">Menampilkan ${dari}–${ke} dari ${total} tagihan</span>
+  p.innerHTML = `<span class="pg-info">Menampilkan ${dari}–${ke} dari ${total} siswa</span>
     <div class="pg-nav" role="navigation" aria-label="Halaman riwayat">
       <button type="button" class="pg-btn" data-p="${hal - 1}" ${hal === 1 ? 'disabled' : ''}>‹ Sebelumnya</button>
       ${nomor.map(n => n === '…' ? '<span class="pg-gap">…</span>' : `<button type="button" class="pg-btn num ${n === hal ? 'on' : ''}" data-p="${n}" ${n === hal ? 'aria-current="page"' : ''}>${n}</button>`).join('')}
@@ -185,21 +242,134 @@ function jtInfo(r) {
 ['fCari', 'fStatus', 'fTanggal'].forEach(id => ['input', 'change'].forEach(ev => $('#' + id).addEventListener(ev, () => { hal = 1; filterRiwayat(); })));
 // klik di mana saja pada kotak tanggal langsung membuka kalender
 $('#fTanggal').addEventListener('click', e => { try { e.target.showPicker(); } catch (err) { } });
-$('#histList').addEventListener('click', e => {
-  const btn = e.target.closest('[data-act]'); if (!btn) return;
-  const r = riwayat.find(x => x.no === btn.closest('tr').dataset.no); if (!r) return;
-  const act = btn.dataset.act;
-  if (act === 'lihat') { currentInv = r; return showInvoice('#riwayat'); }
-  if (act === 'status') r.status = r.status === 'lunas' ? 'belum' : 'lunas';
-  else {
+
+// ----- Pop up detail siswa -----
+function renderDetail() {
+  const inv = tagihanSiswa(modalKey); if (!inv.length) return tutupDetail();
+  const p = inv[0], { total, sisa } = ringkasSiswa(inv);
+  const bulan = [...new Set(inv.flatMap(bulanKeys))].sort().reverse();
+  if (mdBulan && !bulan.includes(mdBulan)) mdBulan = '';
+  const opt = (v, t, cur) => `<option value="${v}" ${v === cur ? 'selected' : ''}>${esc(t)}</option>`;
+  $('#modalCard').innerHTML = `
+    <div class="md-head">
+      <span class="avatar lg">${esc((p.nama.trim()[0] || '?').toUpperCase())}</span>
+      <div class="md-title"><h2>${esc(p.nama)}</h2><p>${esc(p.kelas)} · ${esc(p.sekolah || '-')}</p></div>
+      <button type="button" class="icon-btn md-close" data-md="close" aria-label="Tutup" title="Tutup">${CLOSE}</button>
+    </div>
+    <div class="md-sum">
+      <div><span>Jumlah tagihan</span><b>${inv.length}</b></div>
+      <div><span>Total tagihan</span><b>${rp(total)}</b></div>
+      <div><span>Sudah dibayar</span><b class="ok">${rp(total - sisa)}</b></div>
+      <div><span>Belum dibayar</span><b class="${sisa ? 'due' : 'zero'}">${rp(sisa)}</b></div>
+    </div>
+    <div class="md-filter">
+      <label class="md-f"><span>Status</span><select id="mdStatus">
+        ${opt('', 'Semua status', mdStatus)}${opt('lunas', 'Lunas', mdStatus)}${opt('belum', 'Belum lunas', mdStatus)}${opt('telat', 'Terlambat', mdStatus)}</select></label>
+      <label class="md-f"><span>Bulan</span><select id="mdBulan">
+        ${opt('', 'Semua bulan', mdBulan)}${bulan.map(k => opt(k, fmtBulan(k), mdBulan)).join('')}</select></label>
+      <span class="md-count" id="mdCount"></span>
+    </div>
+    <div class="md-body" id="mdBody"></div>
+    <div class="md-foot">
+      <button type="button" class="btn btn-ghost sm" data-md="close">Tutup</button>
+    </div>`;
+  renderDaftar();
+}
+// hanya daftar tagihan yang diperbarui saat filter diganti (pilihan filter tidak ikut dibuat ulang)
+function renderDaftar() {
+  const inv = tagihanSiswa(modalKey), aktif = mdStatus || mdBulan;
+  const list = inv.filter(r => cocokStatus(r, mdStatus) && (!mdBulan || bulanKeys(r).includes(mdBulan)));
+  $('#mdCount').innerHTML = `Menampilkan ${list.length} dari ${inv.length} tagihan` + (aktif ? ' <button type="button" class="link-btn" data-md="reset">Reset filter</button>' : '');
+  $('#mdBody').innerHTML = list.length
+    ? `<div class="ir-head"><span>Invoice</span><span>Bulan</span><span>Jatuh tempo</span><span>Total</span><span>Status</span><span>Aksi</span></div>${list.map(invRowRw).join('')}`
+    : '<div class="empty">Tidak ada tagihan yang cocok dengan filter.</div>';
+}
+function bukaDetail(key, flashNo) {
+  modalKey = key; mdStatus = ''; mdBulan = ''; const m = $('#modal'); m.dataset.key = key;
+  renderDetail(); if (modalKey === null) return;
+  m.hidden = false; document.body.classList.add('modal-open');
+  $('.md-close', m).focus();
+  if (flashNo) {
+    const row = $$('.inv-row', m).find(x => x.dataset.no === flashNo);
+    if (row) { row.classList.add('flash'); row.scrollIntoView({ block: 'center' }); setTimeout(() => row.classList.remove('flash'), 2400); }
+  }
+}
+function tutupDetail(kembalikanFokus = true) {
+  if (modalKey === null) return;
+  const key = modalKey; modalKey = null;
+  $('#modal').hidden = true; document.body.classList.remove('modal-open');
+  if (kembalikanFokus) $$('#histList .grp').find(g => g.dataset.key === key)?.querySelector('[data-act=detail]')?.focus();
+}
+$('#modal').addEventListener('change', e => {
+  if (e.target.id === 'mdStatus') mdStatus = e.target.value;
+  else if (e.target.id === 'mdBulan') mdBulan = e.target.value;
+  else return;
+  renderDaftar();
+});
+$('#modal').addEventListener('click', e => {
+  if (e.target === e.currentTarget || e.target.closest('[data-md=close]')) return tutupDetail();
+  if (e.target.closest('[data-md=reset]')) { mdStatus = ''; mdBulan = ''; return renderDetail(); }
+  const btn = e.target.closest('[data-act]'); if (btn) aksiRiwayat(btn);
+});
+document.addEventListener('keydown', e => {
+  if (modalKey === null || $('#bayar').open) return;
+  if (e.key === 'Escape') return tutupDetail();
+  if (e.key !== 'Tab') return; // fokus tetap berputar di dalam pop up
+  const f = $$('button:not([disabled]), select', $('#modal')); if (!f.length) return;
+  const first = f[0], last = f[f.length - 1];
+  if (e.shiftKey && document.activeElement === first) { e.preventDefault(); last.focus(); }
+  else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus(); }
+});
+
+// Buat tagihan baru untuk siswa yang sama: nama, kelas, sekolah terisi dari tagihan terbarunya
+function tagihanBaru(p) {
+  resetForm();
+  isiSiswa(p);
+  location.hash = '#tagihan';
+  toast('Data siswa sudah terisi. Pilih jatuh tempo dan rincian.');
+}
+// ----- Metode pembayaran -----
+const TUNAI = 'Tunai';
+const labelMetode = m => !m ? 'Metode belum dicatat' : m === TUNAI ? TUNAI : 'Transfer ' + m;
+let saatPilih = null; // dijalankan setelah metode dipilih
+function pilihMetode(r, lanjut) {
+  saatPilih = lanjut;
+  $('#byInfo').textContent = `${r.no} · ${r.nama} · ${rp(r.total)}`;
+  $('#byList').innerHTML = USAHA.rekening.map(k => `<button type="button" class="by-opt ${r.metode === k.bank ? 'on' : ''}" data-bank="${esc(k.bank)}"><b>${esc(labelMetode(k.bank))}</b><small>${esc(k.nomor)} · a.n. ${esc(k.atasNama)}</small></button>`).join('')
+    + `<button type="button" class="by-opt ${r.metode === TUNAI ? 'on' : ''}" data-bank="${TUNAI}"><b>${TUNAI}</b><small>Dibayar langsung dengan uang tunai</small></button>`;
+  $('#bayar').showModal();
+}
+$('#byList').addEventListener('click', e => {
+  const b = e.target.closest('[data-bank]'); if (!b) return;
+  const lanjut = saatPilih; $('#bayar').close(); lanjut?.(b.dataset.bank);
+});
+$('#byBatal').onclick = () => $('#bayar').close();
+$('#bayar').addEventListener('click', e => { if (e.target === e.currentTarget) e.currentTarget.close(); }); // klik di luar kotak
+
+// Semua tombol aksi (kartu siswa & pop up) lewat sini
+function aksiRiwayat(btn) {
+  const act = btn.dataset.act, key = btn.closest('[data-key]').dataset.key;
+  if (act === 'detail') return bukaDetail(key);
+  if (act === 'baru') return tagihanBaru(tagihanSiswa(key)[0]);
+  const r = riwayat.find(x => x.no === btn.closest('.inv-row').dataset.no); if (!r) return;
+  if (act === 'lihat') { tutupDetail(false); currentInv = r; return showInvoice('#riwayat'); }
+  if (act === 'status') {
+    if (r.status !== 'lunas') return pilihMetode(r, m => { r.status = 'lunas'; r.metode = m; segarkanRiwayat('Lunas, ' + labelMetode(m)); });
+    r.status = 'belum'; delete r.metode;
+  } else {
     if (!confirm(`Hapus tagihan ${r.no} a.n. ${r.nama}? Data tidak bisa dikembalikan.`)) return;
     riwayat = riwayat.filter(x => x !== r);
     if (currentInv === r) currentInv = null;
   }
+  segarkanRiwayat(act === 'hapus' ? 'Tagihan dihapus' : 'Status diubah');
+}
+function segarkanRiwayat(pesan) {
   const saved = saveRiwayat();
   filterRiwayat();
-  toast(!saved ? 'Gagal tersimpan ke penyimpanan browser' : act === 'hapus' ? 'Tagihan dihapus' : 'Status diubah');
-});
+  if (modalKey !== null) { renderDetail(); $('#modalCard').focus({ preventScroll: true }); } // pop up tetap terbuka, isinya diperbarui
+  toast(saved ? pesan : 'Gagal tersimpan ke penyimpanan browser');
+}
+$('#histList').addEventListener('click', e => { const btn = e.target.closest('[data-act]'); if (btn) aksiRiwayat(btn); });
 
 // ---------- Paket ----------
 function renderPaket() {
@@ -299,6 +469,7 @@ function renderItems(focusLast = false) {
 function updateTotal() {
   $('#total').textContent = rp(items.reduce((a, it) => a + (resolve(it)?.jumlah || 0), 0));
   $$('.item').forEach(el => { $('.sub b', el).textContent = rp(resolve(items[el.dataset.i])?.jumlah || 0); });
+  cekDobel();
 }
 $('#items').addEventListener('click', e => {
   const row = e.target.closest('.item'); if (!row) return; const i = +row.dataset.i;
@@ -333,11 +504,124 @@ form.addEventListener('change', e => { const t = e.target.closest('.tgl'); if (t
 // klik di mana saja pada kotak tanggal langsung membuka kalender
 form.elements.jatuhTempo.addEventListener('click', e => { try { e.target.showPicker(); } catch (err) { } });
 
+// ----- Data siswa: pakai yang sudah ada di riwayat, kalau belum ada dianggap siswa baru -----
+let autoIsi = null; // siswa yang datanya sedang terisi otomatis
+let sugList = [], sugAktif = -1;
+function daftarSiswa() { // satu per siswa, memakai data dari tagihan terbarunya
+  const m = new Map();
+  [...riwayat].reverse().forEach(r => { const k = kunciSiswa(r); if (!m.has(k)) m.set(k, r); });
+  return [...m.values()];
+}
+const senama = nama => daftarSiswa().filter(s => norm(s.nama) === norm(nama));
+function isiSiswa(s) {
+  const el = form.elements;
+  el.nama.value = s.nama; el.sekolah.value = s.sekolah || ''; el.kelas.value = s.kelas;
+  ['nama', 'sekolah', 'kelas'].forEach(n => el[n].closest('.field').classList.remove('invalid'));
+  autoIsi = s; infoSiswa();
+}
+function infoSiswa() {
+  const el = form.elements, box = $('#infoSiswa'), sama = senama(el.nama.value);
+  const ada = sama.find(s => kunciSiswa(s) === kunciSiswa({ nama: el.nama.value, sekolah: el.sekolah.value }));
+  let teks = '', jenis = '';
+  if (!el.nama.value.trim()) teks = '';
+  else if (ada) { teks = 'Siswa sudah terdaftar. Tagihan masuk ke data siswa ini.'; jenis = 'ada'; }
+  else if (sama.length && !el.sekolah.value.trim()) teks = `Ada ${sama.length} siswa dengan nama ini. Pilih dari daftar atau isi asal sekolah.`;
+  else if (!sama.length && !el.sekolah.value.trim() && daftarSiswa().some(s => norm(s.nama).includes(norm(el.nama.value)))) teks = 'Pilih siswa dari daftar, atau lanjutkan mengetik untuk siswa baru.';
+  else teks = sama.length ? 'Asal sekolah berbeda, akan disimpan sebagai siswa baru.' : 'Siswa baru. Lengkapi kelas dan asal sekolah.';
+  box.textContent = teks; box.className = 'info ' + jenis;
+  cekDobel();
+}
+// Peringatan bila rincian yang sama sudah pernah ditagihkan di bulan yang sama
+function cekDobel() {
+  const el = form.elements, inv = tagihanSiswa(kunciSiswa({ nama: el.nama.value, sekolah: el.sekolah.value })), pesan = [];
+  items.forEach(it => {
+    const x = resolve(it); if (!x || !it.tgl) return;
+    const bln = it.tgl.slice(0, 7);
+    const r = inv.find(r => r.items.some(l => norm(l.nama) === norm(x.nama) && (l.tgl || r.tanggal).slice(0, 7) === bln));
+    if (r) pesan.push(`<li><b>${esc(x.nama)}</b> untuk ${fmtBulan(bln)} sudah ada di ${esc(r.no)} (${LABEL_STATUS[statusDari(r)]}).</li>`);
+  });
+  const box = $('#dobel'), html = pesan.length ? `<b>Periksa dulu, kemungkinan tagihan dobel:</b><ul>${[...new Set(pesan)].join('')}</ul>` : '';
+  if (box.innerHTML !== html) box.innerHTML = html;
+  box.hidden = !pesan.length;
+}
+// nama diketik persis sama dengan siswa yang ada → kelas & sekolah terisi sendiri
+function cekNama() {
+  const el = form.elements;
+  if (autoIsi && norm(autoIsi.nama) !== norm(el.nama.value)) { // nama diganti: kosongkan isian otomatis tadi
+    if (el.sekolah.value === (autoIsi.sekolah || '')) { el.sekolah.value = ''; if (el.kelas.value === autoIsi.kelas) el.kelas.value = ''; }
+    autoIsi = null;
+  }
+  const sama = senama(el.nama.value);
+  if (!autoIsi && sama.length === 1 && !el.sekolah.value.trim()) {
+    const s = sama[0];
+    el.sekolah.value = s.sekolah || ''; el.kelas.value = s.kelas; autoIsi = s;
+    ['sekolah', 'kelas'].forEach(n => el[n].closest('.field').classList.remove('invalid'));
+  }
+  infoSiswa();
+}
+function tampilSaran(semua = false) { // semua = dibuka sebagai dropdown (tanpa menyaring ketikan)
+  const nama = form.elements.nama.value.trim(), q = semua ? '' : norm(nama), siswa = daftarSiswa();
+  const dipilih = kunciSiswa({ nama, sekolah: form.elements.sekolah.value });
+  sugList = siswa.filter(s => norm(s.nama).includes(q)).sort((a, b) => a.nama.localeCompare(b.nama, 'id'));
+  sugAktif = -1;
+  if (!semua && q && autoIsi && norm(autoIsi.nama) === q && sugList.length === 1) return tutupSaran(); // sudah terisi
+  const opsi = sugList.map((s, i) => { const on = kunciSiswa(s) === dipilih; return `<button type="button" role="option" tabindex="-1" class="sug-opt ${on ? 'dipilih' : ''}" id="sug${i}" data-i="${i}" aria-selected="${on}"><b>${esc(s.nama)}</b><small>${esc(s.kelas)} · ${esc(s.sekolah || '-')}</small></button>`; });
+  if (q && !senama(nama).length) { // pilihan terakhir: pakai nama yang diketik sebagai siswa baru
+    opsi.push(`<button type="button" role="option" tabindex="-1" class="sug-opt baru" id="sug${sugList.length}" data-i="${sugList.length}" aria-selected="false"><b>+ Siswa baru: ${esc(nama)}</b><small>Lanjut isi kelas dan asal sekolah</small></button>`);
+    sugList.push(null);
+  }
+  const box = $('#sugSiswa');
+  box.innerHTML = opsi.join('') || `<div class="sug-kosong">${siswa.length ? 'Siswa tidak ditemukan.' : 'Belum ada data siswa. Ketik nama siswa baru.'}</div>`;
+  box.hidden = false; box.scrollTop = 0;
+  const on = $('.sug-opt.dipilih', box); if (on) box.scrollTop = on.offsetTop - box.clientHeight / 2;
+  $('.sug-wrap').classList.add('open');
+  form.elements.nama.setAttribute('aria-expanded', 'true'); form.elements.nama.removeAttribute('aria-activedescendant');
+}
+function tutupSaran() {
+  $('#sugSiswa').hidden = true; sugList = []; sugAktif = -1; $('.sug-wrap').classList.remove('open');
+  form.elements.nama.setAttribute('aria-expanded', 'false'); form.elements.nama.removeAttribute('aria-activedescendant');
+}
+function pilihSaran(i) {
+  const s = sugList[i]; if (s === undefined) return;
+  tutupSaran();
+  if (s) return isiSiswa(s);
+  form.elements.kelas.focus(); // siswa baru
+}
+form.elements.nama.addEventListener('input', () => { cekNama(); tampilSaran(); });
+form.elements.nama.addEventListener('blur', tutupSaran);
+form.elements.nama.addEventListener('click', () => { if ($('#sugSiswa').hidden) tampilSaran(true); });
+$('#sugToggle').addEventListener('mousedown', e => e.preventDefault());
+$('#sugToggle').addEventListener('click', () => {
+  if (!$('#sugSiswa').hidden) return tutupSaran();
+  form.elements.nama.focus(); tampilSaran(true);
+});
+form.elements.nama.addEventListener('keydown', e => {
+  if ($('#sugSiswa').hidden) { if (e.key === 'ArrowDown') { e.preventDefault(); tampilSaran(true); } return; }
+  if (e.key === 'Escape') { e.preventDefault(); return tutupSaran(); }
+  if (e.key === 'Enter' && sugAktif >= 0) { e.preventDefault(); return pilihSaran(sugAktif); }
+  if (e.key !== 'ArrowDown' && e.key !== 'ArrowUp') return;
+  e.preventDefault();
+  const n = sugList.length; if (!n) return;
+  sugAktif = e.key === 'ArrowDown' ? (sugAktif + 1) % n : (sugAktif <= 0 ? n - 1 : sugAktif - 1);
+  $$('.sug-opt').forEach((o, i) => { o.classList.toggle('on', i === sugAktif); o.setAttribute('aria-selected', i === sugAktif); });
+  $('#sug' + sugAktif).scrollIntoView({ block: 'nearest' });
+  e.target.setAttribute('aria-activedescendant', 'sug' + sugAktif);
+});
+$('#sugSiswa').addEventListener('mousedown', e => e.preventDefault()); // fokus tetap di input saat daftar diklik
+$('#sugSiswa').addEventListener('click', e => { const o = e.target.closest('.sug-opt'); if (o) pilihSaran(+o.dataset.i); });
+form.elements.sekolah.addEventListener('input', infoSiswa);
+form.elements.sekolah.addEventListener('change', () => { // nama kembar: setelah sekolah cocok, kelas ikut terisi
+  const k = kunciSiswa({ nama: form.elements.nama.value, sekolah: form.elements.sekolah.value });
+  const s = daftarSiswa().find(x => kunciSiswa(x) === k);
+  if (s && !form.elements.kelas.value) { form.elements.kelas.value = s.kelas; form.elements.kelas.closest('.field').classList.remove('invalid'); }
+});
+
 function resetForm(selPaket = '') {
   form.reset();
   $$('.tgl', form).forEach(t => t.classList.add('kosong'));
   $$('.field', form).forEach(f => f.classList.remove('invalid'));
   items = []; items = [newItem(selPaket)]; renderItems();
+  autoIsi = null; tutupSaran(); infoSiswa();
 }
 form.addEventListener('input', e => e.target.closest('.field')?.classList.remove('invalid'));
 form.addEventListener('submit', e => {
@@ -353,8 +637,11 @@ form.addEventListener('submit', e => {
   const lines = items.map(it => { const r = resolve(it); return { nama: r.nama, harga: r.harga, qty: 1, diskon: r.diskon, dpersen: it.dtype === 'pct' ? it.diskon : 0, jenis: r.jenis, key: it.tgl.slice(0, 7), bulan: fmtBulan(it.tgl.slice(0, 7)), tgl: it.tgl }; });
   const ymd = ymdNow(); let n = riwayat.filter(r => r.tanggal === ymd).length + 1, no;
   do { no = `INV-${ymd.replaceAll('-', '')}-${pad(n++).padStart(3, '0')}`; } while (riwayat.some(r => r.no === no));
+  const siswa = { nama: form.elements.nama.value.trim(), sekolah: form.elements.sekolah.value.trim() };
+  const lama = daftarSiswa().find(s => kunciSiswa(s) === kunciSiswa(siswa));
+  if (lama) { siswa.nama = lama.nama; siswa.sekolah = lama.sekolah; }
   currentInv = {
-    no, tanggal: ymd, jatuhTempo: form.elements.jatuhTempo.value, status: 'belum', nama: form.elements.nama.value.trim(), kelas: form.elements.kelas.value, sekolah: form.elements.sekolah.value.trim(),
+    no, tanggal: ymd, jatuhTempo: form.elements.jatuhTempo.value, status: 'belum', nama: siswa.nama, kelas: form.elements.kelas.value, sekolah: siswa.sekolah,
     bulan: periodeLabel(lines.map(l => l.key)), items: lines,
     total: lines.reduce((a, l) => a + l.harga * l.qty - l.diskon, 0)
   };
@@ -407,8 +694,9 @@ function showInvoice(back = invBack) {
     </div>
     <div class="inv-pay">
       <h4>Informasi pembayaran</h4>
-      <p>Transfer ke rekening <b>${esc(USAHA.bank)} ${esc(USAHA.rekening)}</b><br>a.n. <b>${esc(USAHA.atasNama)}</b></p>
-      ${lunas ? '<p class="paid-note">Pembayaran telah diterima. Terima kasih.</p>' : ''}
+      <p>${lunas ? 'Rekening pembayaran:' : 'Bayar tunai, atau transfer ke salah satu rekening berikut:'}</p>
+      <div class="inv-banks">${USAHA.rekening.map(k => `<div><span>Bank ${esc(k.bank)}</span><b>${esc(k.nomor)}</b><span>a.n. ${esc(k.atasNama)}</span></div>`).join('')}</div>
+      ${lunas ? `<p class="paid-note">Pembayaran telah diterima${!r.metode ? '' : r.metode === TUNAI ? ' secara tunai' : ' melalui transfer ' + esc(r.metode)}. Terima kasih.</p>` : ''}
     </div>
     <div class="inv-foot">Terima kasih telah mempercayakan pendidikan putra/putri Anda kepada ${esc(USAHA.nama)}.</div>`;
   if (location.hash === '#invoice') fitInvoice(); else location.hash = '#invoice';
@@ -445,16 +733,19 @@ async function download(type) {
   } catch (err) { console.error(err); toast('Gagal mengunduh, coba lagi'); }
   btn.disabled = false; btn.innerHTML = old;
 }
-$$('.status-seg button').forEach(b => b.onclick = () => {
-  if (!currentInv) return;
-  currentInv.status = b.dataset.status;
+function ubahStatusInvoice(r, status, metode) {
+  r.status = status;
+  if (metode) r.metode = metode; else delete r.metode;
   const saved = saveRiwayat();
   showInvoice();
-  if (!saved) {
-    toast('Status diubah, tapi gagal tersimpan ke penyimpanan browser');
-  } else {
-    toast(currentInv.status === 'lunas' ? 'Status diubah: Lunas' : 'Status diubah: Belum lunas');
-  }
+  if (!saved) toast('Status diubah, tapi gagal tersimpan ke penyimpanan browser');
+  else toast(status === 'lunas' ? 'Status diubah: Lunas, ' + labelMetode(metode) : 'Status diubah: Belum lunas');
+}
+$$('.status-seg button').forEach(b => b.onclick = () => {
+  const r = currentInv; if (!r) return;
+  // klik "Lunas" lagi pada tagihan lunas = ganti metode pembayaran
+  if (b.dataset.status === 'lunas') return pilihMetode(r, m => ubahStatusInvoice(r, 'lunas', m));
+  ubahStatusInvoice(r, 'belum');
 });
 $('#dlPdf').onclick = () => download('pdf');
 $('#dlPng').onclick = () => download('png');
