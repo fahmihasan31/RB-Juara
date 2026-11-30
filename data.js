@@ -11,7 +11,7 @@ const USAHA = {
   // metode pembayaran: tampil di invoice & jadi pilihan saat tagihan ditandai lunas
   rekening: [
     { bank: 'BCA', nomor: '048 250 6419', atasNama: 'Marcelina Eka Puteri' },
-    { bank: 'BRI', nomor: '0110 0105 4654 507', atasNama: 'Else Herlina' }
+    { bank: 'BRI', nomor: '0110 0105 4654 507', atasNama: 'Elshe Herlina' }
   ]
 };
 
