@@ -45,6 +45,7 @@ const PAKET = [
   { id: 'm3', jenis: 'smp', nama: 'SMP Reguler', ket: 'Reguler', harga: 350000, pertemuan: 3 },
   { id: 'm4', jenis: 'smp', nama: 'TKA SMP', ket: 'Persiapan TKA', harga: 250000, pertemuan: null },
   { id: 'm5', jenis: 'smp', nama: 'Modul TKA SMP', ket: 'Modul', harga: 75000, pertemuan: null },
+  { id: 'm6', jenis: 'smp', nama: 'SPP SMP', ket: 'SPP SMP', harga: 500000, pertemuan: null },
   { id: 'a1', jenis: 'sma', nama: 'SMA Private', ket: 'Private', harga: 750000, pertemuan: 3 },
   { id: 'a2', jenis: 'sma', nama: 'SMA SP', ket: 'SP', harga: 450000, pertemuan: 3 },
   { id: 'a3', jenis: 'sma', nama: 'SMA Reguler', ket: 'Reguler', harga: 350000, pertemuan: 3 },
